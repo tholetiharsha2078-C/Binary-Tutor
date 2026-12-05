@@ -1,67 +1,224 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useCallback, useEffect, useState } from "react";
+import { AlertCircle, X } from "lucide-react";
+import { PracticeProblemCard } from "@/components/PracticeProblemCard";
+import { SolutionVisualizer } from "@/components/SolutionVisualizer";
+import { SummaryCard } from "@/components/SummaryCard";
+import { TopBanner } from "@/components/TopBanner";
+import { TutorChat } from "@/components/TutorChat";
+import type { ReferenceSolution, SessionState } from "@/lib/types";
+
+interface SessionApiResponse {
+  sessionToken: string;
+  state: SessionState;
+}
+
+interface TurnApiResponse {
+  sessionToken: string;
+  state: SessionState;
+  isFallback: boolean;
+  modelUsed: string;
+  referenceSolution?: ReferenceSolution;
+  error?: string;
+}
+
+const EMPTY_STATE: SessionState = {
+  turnCount: 0,
+  hintsGiven: 0,
+  clarificationUsed: false,
+  status: "IN_PROGRESS",
+  solutionRevealed: false,
+  history: [],
+};
+
+export default function HomePage() {
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [sessionState, setSessionState] = useState<SessionState>(EMPTY_STATE);
+  const [referenceSolution, setReferenceSolution] =
+    useState<ReferenceSolution | null>(null);
+  const [isFallback, setIsFallback] = useState(false);
+  const [modelUsed, setModelUsed] = useState<string | null>(null);
+  const [inputText, setInputText] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const startNewRun = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setSessionToken(null);
+    setSessionState(EMPTY_STATE);
+    setReferenceSolution(null);
+    setIsFallback(false);
+    setModelUsed(null);
+    setInputText("");
+
+    try {
+      const res = await fetch("/api/session", { method: "POST" });
+      if (!res.ok) {
+        throw new Error("Could not initialize a new tutoring session.");
+      }
+      const data = (await res.json()) as SessionApiResponse;
+      setSessionToken(data.sessionToken);
+      setSessionState(data.state);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Network error while starting session."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function initSession() {
+      try {
+        const res = await fetch("/api/session", { method: "POST" });
+        if (!res.ok) {
+          throw new Error("Could not initialize a new tutoring session.");
+        }
+        const data = (await res.json()) as SessionApiResponse;
+        if (!cancelled) {
+          setSessionToken(data.sessionToken);
+          setSessionState(data.state);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Network error while starting session."
+          );
+        }
+      }
+    }
+    void initSession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const sendTurn = async (payload: {
+    message?: string;
+    showSolution?: boolean;
+  }) => {
+    if (!sessionToken || loading || sessionState.status === "COMPLETED") {
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/turn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionToken,
+          ...payload,
+        }),
+      });
+
+      const data = (await res.json()) as TurnApiResponse;
+      if (!res.ok) {
+        throw new Error(data.error || "Unable to submit your turn.");
+      }
+
+      setSessionToken(data.sessionToken);
+      setSessionState(data.state);
+      setIsFallback(data.isFallback);
+      setModelUsed(data.modelUsed);
+
+      if (data.referenceSolution) {
+        setReferenceSolution(data.referenceSolution);
+      }
+      if (!payload.showSolution) {
+        setInputText("");
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Network error while communicating with the tutor."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <div className="min-h-screen flex flex-col bg-[#F8FAFB]">
+      <TopBanner
+        turnCount={sessionState.turnCount}
+        hintsGiven={sessionState.hintsGiven}
+        clarificationUsed={sessionState.clarificationUsed}
+        isFallback={isFallback}
+        modelUsed={modelUsed}
+        loading={loading}
+        onStartNewRun={() => void startNewRun()}
+      />
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+        {error && (
+          <div
+            role="alert"
+            className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs sm:text-sm text-red-900 shadow-2xs"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+            <div className="flex items-center gap-2">
+              <AlertCircle
+                className="h-4 w-4 shrink-0 text-red-600"
+                aria-hidden="true"
+              />
+              <span>{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              aria-label="Dismiss error"
+              className="rounded-full p-1 text-red-700 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-red-600 cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+          {/* Left Column: Sticky Practice Problem & Concept Card */}
+          <div className="lg:col-span-5">
+            <PracticeProblemCard />
+          </div>
+
+          {/* Right Column: Tutor Chat, Visualizer (on reveal), Summary Card (on completion) */}
+          <div className="lg:col-span-7 space-y-6">
+            <TutorChat
+              history={sessionState.history}
+              status={sessionState.status}
+              sessionToken={sessionToken}
+              loading={loading}
+              isFallback={isFallback}
+              inputText={inputText}
+              onInputChange={setInputText}
+              onSubmitAttempt={() => sendTurn({ message: inputText })}
+              onShowSolution={() => sendTurn({ showSolution: true })}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+            {sessionState.solutionRevealed && referenceSolution && (
+              <SolutionVisualizer referenceSolution={referenceSolution} />
+            )}
+
+            {sessionState.status === "COMPLETED" && sessionState.outcome && (
+              <SummaryCard
+                outcome={sessionState.outcome}
+                summaryReason={sessionState.summaryReason}
+                nextStep={sessionState.nextStep}
+                loading={loading}
+                onStartNewRun={() => void startNewRun()}
+              />
+            )}
+          </div>
         </div>
       </main>
     </div>
