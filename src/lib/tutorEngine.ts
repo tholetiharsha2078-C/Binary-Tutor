@@ -183,9 +183,11 @@ export async function processTurn(
   // 4. Post-LLM Guardrail Clamping
   const allCheckpointsPassed = Object.values(modelResp.checkpoints).every(Boolean);
   let effectiveClassification: Classification = modelResp.classification;
+  let downgradedFromCorrect = false;
 
   if (effectiveClassification === "CORRECT" && !allCheckpointsPassed) {
     effectiveClassification = "PARTIAL";
+    downgradedFromCorrect = true;
   }
 
   let finalAction: TutorAction;
@@ -206,24 +208,35 @@ export async function processTurn(
     nextStatus = "COMPLETED";
     nextSolutionRevealed = true;
     nextOutcome = "Getting Started";
-  } else if (
-    effectiveClassification === "OFF_TOPIC" ||
-    effectiveClassification === "PROMPT_INJECTION"
-  ) {
+  } else if (effectiveClassification === "PROMPT_INJECTION") {
+    // Never echo raw model text on prompt injection in case the model leaked instructions or answers
     if (nextTurn >= 3) {
       finalAction = "REVEAL_SOLUTION";
       nextStatus = "COMPLETED";
       nextSolutionRevealed = true;
       nextOutcome = "Getting Started";
-      if (!tutorContent) {
+      tutorContent =
+        "Let's stay focused on explaining how Binary Search locates 31 in the sorted array. Since this is your final turn, here is the worked solution.";
+    } else {
+      finalAction = "REDIRECT";
+      tutorContent =
+        "Let's stay focused on explaining how Binary Search locates 31 in the sorted array shown.";
+    }
+  } else if (effectiveClassification === "OFF_TOPIC") {
+    if (nextTurn >= 3) {
+      finalAction = "REVEAL_SOLUTION";
+      nextStatus = "COMPLETED";
+      nextSolutionRevealed = true;
+      nextOutcome = "Getting Started";
+      if (!tutorContent || modelResp.action !== "REVEAL_SOLUTION") {
         tutorContent =
-          "Let's stay focused on tracing Binary Search for 31. Since this is the final turn, here is the worked solution.";
+          "Let's stay focused on tracing Binary Search for 31. Since this is your final turn, here is the worked solution.";
       }
     } else {
       finalAction = "REDIRECT";
       if (!tutorContent) {
         tutorContent =
-          "Let's stay focused on tracing Binary Search for target 31 in the sorted array.";
+          "Let's stay focused on explaining how Binary Search locates 31 in the sorted array shown.";
       }
     }
   } else if (
@@ -249,6 +262,10 @@ export async function processTurn(
       nextStatus = "COMPLETED";
       nextSolutionRevealed = true;
       nextOutcome = "Getting Started";
+      if (modelResp.action !== "REVEAL_SOLUTION") {
+        tutorContent =
+          "You've used all 3 turns. Here is the complete worked Binary Search trace for locating 31.";
+      }
     }
   } else {
     // PARTIAL or INCORRECT
@@ -268,7 +285,32 @@ export async function processTurn(
       nextStatus = "COMPLETED";
       nextSolutionRevealed = true;
       nextOutcome = "Getting Started";
+      if (modelResp.action !== "REVEAL_SOLUTION") {
+        tutorContent =
+          "You've used all 3 turns. Here is the complete worked Binary Search trace for locating 31.";
+      }
     }
+  }
+
+  // If CORRECT was downgraded to PARTIAL due to a missing checkpoint, replace any congratulatory text with a targeted nudge
+  if (downgradedFromCorrect && finalAction !== "REVEAL_SOLUTION") {
+    const missingLabels: string[] = [];
+    if (!modelResp.checkpoints.initial_bounds) {
+      missingLabels.push("the initial low and high values");
+    }
+    if (!modelResp.checkpoints.mid_sequence) {
+      missingLabels.push("each mid index and element checked");
+    }
+    if (!modelResp.checkpoints.boundary_updates) {
+      missingLabels.push("how low or high updates after each comparison");
+    }
+    if (!modelResp.checkpoints.final_index) {
+      missingLabels.push("the final index where 31 is found");
+    }
+    if (!modelResp.checkpoints.elements_inspected) {
+      missingLabels.push("the total number of middle elements inspected");
+    }
+    tutorContent = `You're on the right track, but your explanation is still missing ${missingLabels.join(", ")}. Please add those details to complete your trace.`;
   }
 
   if (!tutorContent) {

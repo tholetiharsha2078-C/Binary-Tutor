@@ -56,7 +56,7 @@ src/
     ├── tutorEngine.ts             # Deterministic FSM & post-LLM guardrail clamping
     └── types.ts                   # Strict shared TypeScript interfaces
 tests/
-└── tutorEngine.test.ts            # 11-case Vitest suite covering FSM, security, & cascade
+└── tutorEngine.test.ts            # 13-case Vitest suite covering FSM, security, & cascade
 ```
 
 ### Local Setup
@@ -133,7 +133,7 @@ All pedagogical limits are enforced deterministically in `src/lib/tutorEngine.ts
 
 ## Testing Coverage
 
-`tests/tutorEngine.test.ts` contains **11 passing Vitest tests** (`npm test`) covering:
+`tests/tutorEngine.test.ts` contains **13 passing Vitest tests** (`npm test`) covering:
 
 1. Correct Turn 1 → `Demonstrated Understanding` (`hintsGiven === 0`).
 2. Partial Turn 1 → `HINT_1` → Correct Turn 2 → `Developing`.
@@ -146,6 +146,8 @@ All pedagogical limits are enforced deterministically in `src/lib/tutorEngine.ts
 9. Model cascade & JSON extraction (markdown-fenced JSON parsing, primary failure cascading to secondary with `isFallback: false`, all 4 models failing triggering `fallbackTutor` with `isFallback: true`).
 10. Turn 4 rejection (`SessionCompletedError`), tampered `sessionToken` rejection (`null`), and `createInitialSession()` reset.
 11. Percentage stripping from `summaryReason`.
+12. Concept Card Q&A (time complexity `O(log n)`) and off-topic redirect handling in fallback mode.
+13. Guardrail message sanitization (downgraded `CORRECT` replaces congratulatory text, `PROMPT_INJECTION` suppresses leaked output, Turn 3 override replaces stale hint text).
 
 ---
 

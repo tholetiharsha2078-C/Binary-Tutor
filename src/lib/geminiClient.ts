@@ -15,8 +15,8 @@ export const MODEL_FALLBACK_CHAIN = [
   "gemini-3.1-flash-lite",
 ] as const;
 
-const PER_MODEL_TIMEOUT_MS = 7_000;
-const TOTAL_CASCADE_DEADLINE_MS = 24_000;
+const PER_MODEL_TIMEOUT_MS = 10_000;
+const TOTAL_CASCADE_DEADLINE_MS = 26_000;
 
 const VALID_CLASSIFICATIONS: ReadonlySet<Classification> = new Set([
   "CORRECT",
@@ -125,17 +125,25 @@ function getErrorCode(err: unknown): string | number {
   return "UNKNOWN_ERROR";
 }
 
+function getSafeErrorSummary(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.replace(/key=[^&\s]+/gi, "key=[REDACTED]").slice(0, 180);
+}
+
 function isSchemaUnsupported400(err: unknown, modelId: string): boolean {
   if (!modelId.startsWith("gemma")) return false;
   const code = getErrorCode(err);
-  if (code !== 400) return false;
   const msg = err instanceof Error ? err.message.toLowerCase() : "";
+  const is400 = code === 400 || msg.includes("400") || msg.includes("invalid_argument");
+  if (!is400) return false;
   return (
     msg.includes("schema") ||
     msg.includes("responsemimetype") ||
     msg.includes("response_mime_type") ||
     msg.includes("json") ||
-    msg.includes("structured")
+    msg.includes("structured") ||
+    msg.includes("developer instruction") ||
+    msg.includes("system instruction")
   );
 }
 
@@ -152,19 +160,22 @@ async function generateWithTimeout(
 
   try {
     const config: Record<string, unknown> = {
-      systemInstruction: systemPrompt,
       temperature: 0.2,
       abortSignal: controller.signal,
     };
 
+    let contents = turnPrompt;
     if (useStructuredJson) {
+      config.systemInstruction = systemPrompt;
       config.responseMimeType = "application/json";
       config.responseSchema = TUTOR_RESPONSE_SCHEMA;
+    } else {
+      contents = `${systemPrompt}\n\n---\n\n${turnPrompt}`;
     }
 
     const result = await ai.models.generateContent({
       model,
-      contents: turnPrompt,
+      contents,
       config,
     });
 
@@ -226,7 +237,7 @@ export async function callTutorModelCascade(
             return { response: parsedRetry, modelUsed: modelId };
           } catch (retryErr) {
             console.warn(
-              `[geminiClient] model=${modelId} prompt-only retry failed code=${getErrorCode(retryErr)}`
+              `[geminiClient] model=${modelId} prompt-only retry failed code=${getErrorCode(retryErr)} msg=${getSafeErrorSummary(retryErr)}`
             );
             continue;
           }
@@ -234,7 +245,7 @@ export async function callTutorModelCascade(
       }
 
       console.warn(
-        `[geminiClient] model=${modelId} failed code=${getErrorCode(err)}`
+        `[geminiClient] model=${modelId} failed code=${getErrorCode(err)} msg=${getSafeErrorSummary(err)}`
       );
     }
   }

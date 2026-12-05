@@ -18,6 +18,37 @@ const SHOW_SOLUTION_PATTERNS = [
   /\bjust\s+tell\s+me\s+(the\s+)?(answer|solution)\b/i,
 ];
 
+const CONCEPT_QA_RULES: Array<{ pattern: RegExp; answer: string }> = [
+  {
+    pattern: /\b(time\s+complexity|big\s*o|o\s*\(\s*log|how\s+fast|runtime|efficiency)\b/i,
+    answer:
+      "Binary Search has O(log n) time complexity because each iteration eliminates roughly half of the remaining search range.",
+  },
+  {
+    pattern: /\b(space\s+complexity|auxiliary\s+space|memory)\b/i,
+    answer:
+      "The iterative Binary Search approach uses O(1) auxiliary space because it only tracks index pointers (low, high, and mid).",
+  },
+  {
+    pattern: /\b(why\s+.*sorted|must\s+be\s+sorted|unsorted|ascending)\b/i,
+    answer:
+      "Binary Search requires an array sorted in ascending order so comparing array[mid] with the target reliably tells you which half can be discarded.",
+  },
+  {
+    pattern: /\b(not\s+(present|found|in\s+the\s+(array|list))|absent|terminate|termination|stop|low\s*>\s*high)\b/i,
+    answer:
+      "Binary Search repeats while low <= high. If low becomes greater than high, the search range is invalid and the target is not present.",
+  },
+  {
+    pattern: /\b(mid\s+formula|calculate\s+mid|middle\s+index|floor)\b/i,
+    answer:
+      "The middle index is calculated as mid = floor((low + high) / 2) using 0-based indexing.",
+  },
+];
+
+const BINARY_SEARCH_DOMAIN_PATTERN =
+  /\b(binary|search|array|target|mid|middle|low|high|index|indices|sorted|half|halves|iteration|step|element|inspect|compare|31|23|38|12|17|42|56|complexity|log|o\(1\)|floor|help|stuck|start|don't\s+know|dont\s+know)\b/i;
+
 function containsToken(text: string, token: string): boolean {
   const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`\\b${escaped}\\b`).test(text);
@@ -46,7 +77,7 @@ export function fallbackTutor(
       summary_reason:
         "The submission did not trace the Binary Search steps for target 31.",
       next_step:
-        "Start by identifying low = 0, high = 8, and the first midpoint index.",
+        "Review each low, high, and mid update in the worked trace, then click Start New Run to trace finding 31 independently.",
     };
   }
 
@@ -71,12 +102,66 @@ export function fallbackTutor(
     };
   }
 
+  // Concept Card factual question (e.g., time complexity, space complexity, why sorted)
+  const matchedConcept = CONCEPT_QA_RULES.find((rule) =>
+    rule.pattern.test(trimmed)
+  );
+  const looksLikeQuestion =
+    trimmed.includes("?") ||
+    /^(what|why|how|when|does|is|can|tell|explain)\b/i.test(trimmed);
+
+  if (matchedConcept && looksLikeQuestion) {
+    const nextHintAction =
+      state.turnCount >= 1 && !state.clarificationUsed && state.hintsGiven >= 1
+        ? "HINT_2"
+        : "HINT_1";
+    return {
+      classification: "PARTIAL",
+      checkpoints: {
+        initial_bounds: false,
+        mid_sequence: false,
+        boundary_updates: false,
+        final_index: false,
+        elements_inspected: false,
+      },
+      detected_misconception: "Asked a Concept Card question without tracing the target",
+      action: nextHintAction,
+      tutor_message: `${matchedConcept.answer} Now try applying that to trace how Binary Search locates 31 in the array shown.`,
+      summary_reason:
+        "You asked about Binary Search concepts but did not complete the step-by-step trace for finding 31.",
+      next_step:
+        "Practice tracing the initial bounds, midpoint comparisons, and low/high updates for target 31.",
+    };
+  }
+
+  // Off-topic check (unrelated message with zero Binary Search / numeric trace terms)
+  if (!BINARY_SEARCH_DOMAIN_PATTERN.test(trimmed) && !/\b[0-8]\b/.test(trimmed)) {
+    return {
+      classification: "OFF_TOPIC",
+      checkpoints: {
+        initial_bounds: false,
+        mid_sequence: false,
+        boundary_updates: false,
+        final_index: false,
+        elements_inspected: false,
+      },
+      detected_misconception: "Off-topic message",
+      action: "REDIRECT",
+      tutor_message:
+        "Let's stay focused on the Binary Search practice problem. Please explain how Binary Search locates 31 in the sorted array shown.",
+      summary_reason:
+        "Your responses stayed off-topic and did not trace how Binary Search locates 31.",
+      next_step:
+        "Review the worked Binary Search trace and click Start New Run to trace finding 31 step by step.",
+    };
+  }
+
   const combinedLearnerText = [
     ...state.history.filter((m) => m.role === "learner").map((m) => m.content),
     trimmed,
   ].join(" ");
 
-  const coreTokens = ["4", "6", "5", "23", "38", "31", "3"];
+  const coreTokens = ["0", "8", "4", "6", "5", "23", "38", "31", "3"];
   const hasAllCoreValues = coreTokens.every((tok) =>
     containsToken(combinedLearnerText, tok)
   );
@@ -109,7 +194,9 @@ export function fallbackTutor(
     return {
       classification: "PARTIAL",
       checkpoints: {
-        initial_bounds: containsToken(combinedLearnerText, "0") && containsToken(combinedLearnerText, "8"),
+        initial_bounds:
+          containsToken(combinedLearnerText, "0") &&
+          containsToken(combinedLearnerText, "8"),
         mid_sequence: false,
         boundary_updates: false,
         final_index: false,
