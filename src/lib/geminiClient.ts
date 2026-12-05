@@ -13,9 +13,11 @@ export const MODEL_FALLBACK_CHAIN = [
   "gemma-4-26b-a4b-it",
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
 ] as const;
 
-const PER_MODEL_TIMEOUT_MS = 10_000;
+const PER_MODEL_TIMEOUT_MS = 8_000;
 const TOTAL_CASCADE_DEADLINE_MS = 26_000;
 
 const VALID_CLASSIFICATIONS: ReadonlySet<Classification> = new Set([
