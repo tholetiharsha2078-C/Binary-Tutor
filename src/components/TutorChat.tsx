@@ -274,7 +274,7 @@ export function TutorChat({
               >
                 <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#475569]">
                   <span className="font-semibold text-[#0F172A]">
-                    {isLearner ? "You" : "PathWise Tutor"}
+                    {isLearner ? "You" : "Go Binary Tutor"}
                   </span>
                   <span>· Turn {msg.turn}</span>
                   {!isLearner && badge && (
@@ -339,7 +339,7 @@ export function TutorChat({
         {loading && (
           <div className="flex flex-col items-start animate-fade-slide-up">
             <div className="mb-1 text-[11px] font-semibold text-[#0F172A]">
-              PathWise Tutor
+              Go Binary Tutor
             </div>
             <div className="inline-flex items-center gap-2.5 rounded-2xl rounded-tl-sm border border-[#E2E8F0] bg-white px-4 py-3 text-xs font-medium text-[#475569] shadow-2xs">
               <span className="inline-flex items-center gap-1" aria-hidden="true">
@@ -353,7 +353,7 @@ export function TutorChat({
                   style={{ animationDelay: "320ms" }}
                 />
               </span>
-              <span>PathWise Tutor is reviewing your trace...</span>
+              <span>Go Binary Tutor is reviewing your trace...</span>
             </div>
           </div>
         )}

@@ -23,7 +23,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Teach, Don't Tell — Binary Search AI Companion",
+  title: "Go Binary — AI Learning Companion",
   description:
     "Socratic Binary Search tutoring workspace with step-by-step trace evaluation and interactive pointer visualization.",
 };
