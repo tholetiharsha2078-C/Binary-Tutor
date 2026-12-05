@@ -89,7 +89,7 @@ Configure `GEMINI_API_KEY` (and optionally `SESSION_SECRET`) in your Vercel Proj
 
 ---
 
-## AI Architecture & 6-Model Cascade
+## AI Architecture & 4-Model Cascade
 
 `src/lib/geminiClient.ts` executes an ordered, free-tier model fallback chain:
 
@@ -97,13 +97,11 @@ Configure `GEMINI_API_KEY` (and optionally `SESSION_SECRET`) in your Vercel Proj
 2. `gemma-4-26b-a4b-it`
 3. `gemini-3.5-flash-lite`
 4. `gemini-3.1-flash-lite`
-5. `gemini-2.5-flash`
-6. `gemini-2.5-flash-lite`
 
 - **Timeouts:** Each model attempt has an **8-second timeout** within a **26-second total cascade deadline** (fitting inside Vercel's `maxDuration = 30`).
 - **Structured JSON & Gemma Compatibility:** Requests use `responseMimeType: "application/json"` and `responseSchema: TUTOR_RESPONSE_SCHEMA` with `temperature: 0.2` (and no restrictive `maxOutputTokens` cap so Gemma 4 thinking tokens never truncate JSON). If a Gemma model returns `400` for structured schema parameters, it retries once in prompt-only JSON mode before cascading.
 - **Resilient Parsing:** `extractAndValidateJson()` strips markdown code fences, extracts the outermost `{ ... }` object, and validates all required keys, enums, and boolean checkpoints.
-- **Rule-Based Fallback:** If all 6 AI models fail or `GEMINI_API_KEY` is unavailable (`ProviderError`), `fallbackTutor()` handles prompt-injection checks, plain solution requests, cumulative trace detection, and `HINT_1`/`HINT_2` guidance, while the UI surfaces a clear **Fallback Mode** banner.
+- **Rule-Based Fallback:** If all 4 AI models fail or `GEMINI_API_KEY` is unavailable (`ProviderError`), `fallbackTutor()` handles prompt-injection checks, plain solution requests, cumulative trace detection, and `HINT_1`/`HINT_2` guidance, while the UI surfaces a clear **Fallback Mode** banner.
 
 ---
 
@@ -162,4 +160,4 @@ All pedagogical limits are enforced deterministically in `src/lib/tutorEngine.ts
 
 ## Project Description
 
-Teach, Don't Tell is a Socratic Binary Search tutoring workspace built with Next.js, TypeScript, and Google's `@google/genai` SDK. Rather than immediately revealing answers, the companion guides learners through tracing Binary Search on `[3, 8, 12, 17, 23, 31, 38, 42, 56]` for target `31` using a 6-model free-tier Gemma/Gemini cascade with a rule-based fallback. A deterministic backend finite-state machine enforces a strict 3-turn limit, at most two progressive hints, and one optional Turn-1 neutral clarification, while computing understanding labels in code without invented percentages. Security is enforced through `<learner_input>` XML fencing, server-only `GEMINI_API_KEY` handling, and stateless HMAC-SHA256 signed session tokens. When a run ends, learners receive an evidence-based summary and an interactive pointer visualizer.
+Teach, Don't Tell is a Socratic Binary Search tutoring workspace built with Next.js, TypeScript, and Google's `@google/genai` SDK. Rather than immediately revealing answers, the companion guides learners through tracing Binary Search on `[3, 8, 12, 17, 23, 31, 38, 42, 56]` for target `31` using a 4-model free-tier Gemma/Gemini cascade with a rule-based fallback. A deterministic backend finite-state machine enforces a strict 3-turn limit, at most two progressive hints, and one optional Turn-1 neutral clarification, while computing understanding labels in code without invented percentages. Security is enforced through `<learner_input>` XML fencing, server-only `GEMINI_API_KEY` handling, and stateless HMAC-SHA256 signed session tokens. When a run ends, learners receive an evidence-based summary and an interactive pointer visualizer.
