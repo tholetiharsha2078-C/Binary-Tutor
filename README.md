@@ -1,4 +1,4 @@
-# Teach, Don't Tell — Binary Search AI Companion
+# Go Binary — AI Learning Companion
 
 A focused, Socratic Binary Search tutoring workspace inspired by the PathWise aesthetic. Instead of giving away the answer on the first turn, the tutor evaluates a learner's step-by-step trace, asks neutral clarifying questions when needed, delivers progressive hints, and reveals an interactive pointer visualizer and evidence-based learning summary at the end of each run.
 
