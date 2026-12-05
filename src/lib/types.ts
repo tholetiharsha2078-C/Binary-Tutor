@@ -56,6 +56,7 @@ export interface SessionState {
   summaryReason?: string;
   nextStep?: string;
   solutionRevealed: boolean;
+  lastCheckpoints?: Checkpoints;
   history: ChatMessage[];
 }
 

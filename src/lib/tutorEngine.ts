@@ -360,6 +360,15 @@ export async function processTurn(
     },
   ];
 
+  const shouldUpdateCheckpoints =
+    finalAction === "COMPLETE_SOLVED" ||
+    finalAction === "HINT_1" ||
+    finalAction === "HINT_2" ||
+    finalAction === "CLARIFY";
+  const nextLastCheckpoints = shouldUpdateCheckpoints
+    ? modelResp.checkpoints
+    : state.lastCheckpoints;
+
   return {
     state: {
       turnCount: nextTurn,
@@ -370,6 +379,7 @@ export async function processTurn(
       summaryReason: sanitizedSummaryReason,
       nextStep: finalNextStep,
       solutionRevealed: nextSolutionRevealed,
+      ...(nextLastCheckpoints ? { lastCheckpoints: nextLastCheckpoints } : {}),
       history: newHistory,
     },
     isFallback,

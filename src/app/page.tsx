@@ -188,7 +188,10 @@ export default function HomePage() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
           {/* Left Column: Sticky Practice Problem & Concept Card */}
           <div className="lg:col-span-5">
-            <PracticeProblemCard />
+            <PracticeProblemCard
+              lastCheckpoints={sessionState.lastCheckpoints}
+              hasAttempted={sessionState.turnCount > 0}
+            />
           </div>
 
           {/* Right Column: Tutor Chat, Visualizer (on reveal), Summary Card (on completion) */}
